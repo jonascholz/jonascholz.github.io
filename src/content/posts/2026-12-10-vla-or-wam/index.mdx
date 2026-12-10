@@ -30,7 +30,7 @@ I measured two recent models of similar size with their authors' code on a Jetso
 
 ![Time per action chunk on a Jetson](./fig_jetson_latency.png)
 
-The dashed line is 0.8 seconds: a policy slower than that cannot plan its next chunk before the current one runs out. [PLACEHOLDER] The VLA needs X s per chunk and the WAM Y s, Z times as long. Only the VLA keeps up with the motion it plans. The WAM also needs N GB of memory against M GB for the VLA.
+The dashed line is 0.8 seconds: a policy slower than that cannot plan its next chunk before the current one runs out. In plain PyTorch, without TensorRT or other tuning, the VLA needs 0.95 seconds per chunk and the WAM 11.8 seconds, twelve times as long. Most of the WAM's time, 8.1 seconds, goes to re-encoding its last 25 camera frames on every call. Denoising the future frames and the actions takes another 2.2 seconds. The WAM also needs 22 GB of GPU memory against 10 GB for the VLA.
 
 This is not a law of nature. Some recent WAMs skip generating video at test time and run as fast as π0.5 or faster (Fast-WAM, EdgeWAM).
 
@@ -45,7 +45,7 @@ But a WAM step costs more than a VLA step, and almost no paper reports both. The
 
 ## So which one?
 
-[PLACEHOLDER, depends on the Jetson numbers] On current evidence:
+On current evidence:
 
 - Pick a WAM if you have few demos and enough compute to run it, or if your WAM skips video generation at test time.
 - Pick a VLA if the policy has to run on the robot's own small computer.
