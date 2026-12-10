@@ -1,0 +1,79 @@
+---
+title: "VLA, WAM, or both?"
+description: "I built a VLA, a WAM and a policy that uses both on the same base model. The WAM won, and combining the two bought almost nothing."
+date: 2026-12-10
+permalink: /posts/2026/12/vla-wam-or-both/
+unlisted: true
+tags:
+  - Robotics
+  - VLA
+  - WAM
+---
+
+Robot policies today come in two main flavours. A vision-language-action model (VLA) starts from a model trained on images and text, such as OpenVLA or π0, and learns to output robot actions. It inherits an understanding of instructions and of what objects are. A world-action model (WAM) starts from a video generation model, such as Cosmos Policy, and learns to predict actions together with future camera frames. It inherits a sense of how scenes change over time.
+
+Which one is better? And since each brings something the other lacks, would a policy that has both do better than either? That second question is what I set out to answer.
+
+## Same base, three policies
+
+Comparing a VLA and a WAM fairly is hard, because they usually come from different base models trained on different data. Any difference in success could come from the base model rather than from the approach.
+
+Unified models get around this. Lance, the base I used, is one network with two sides. An understanding side reads text and images through a vision transformer (ViT), like a VLA's base does. A generation side reads and writes video through a video autoencoder (VAE), like a WAM's base does. Both sides share one attention over the whole input.
+
+That makes it possible to build all three policies from the same pretrained weights:
+
+- the VLA sees the camera through the ViT,
+- the WAM sees the camera through the VAE and also predicts future frames,
+- the unified policy sees the camera through both and also predicts future frames.
+
+All three read the instruction as text and predict chunks of robot actions, trained the way Cosmos Policy trains its actions.
+
+![Three policies on one unified base](./fig_policies.png)
+
+The figure expands on Figure 1 of the WorldVLA paper.
+
+## The setup
+
+I trained the three policies on five kitchen tasks from the RoboCasa365 simulator: close a toaster oven door, open the head of a stand mixer, slide a dishwasher rack, turn on an electric kettle and turn on a microwave. Each policy first trained on about 44,000 generated demonstrations and was then fine-tuned on the same 534 human demonstrations.
+
+Each policy was tested on the same 1,000 scenes per task in the kitchens it trained in, and on 300 scenes per task in ten kitchens it never saw. Using the exact same scenes for every policy matters: some scenes are simply easier than others.
+
+## Result 1: the WAM wins on average, but not on every task
+
+![Success per task and on average](./fig_success.png)
+
+Averaged over all five tasks, the WAM succeeds in 78.3 percent of the scenes, the VLA in 75.4 percent and the unified policy in 74.4 percent. In the unseen kitchens the order is the same: 63.5, 61.3 and 60.3 percent.
+
+Per task, the picture is less clear-cut. The VLA is better on the toaster and the dishwasher rack. The WAM is far better on the microwave, and that one task accounts for its whole lead. So "VLA or WAM" depends on the task.
+
+The unified policy, which I expected to come out on top, does not. It is slightly below the VLA and about 4 points below the WAM. It is the worst of the three on the toaster by a wide margin and the best on the microwave.
+
+## Result 2: there was little to gain from combining in the first place
+
+Maybe the unified policy just failed to use what both sides offer. To find out how much a perfect combination could gain, I looked at individual scenes. If the VLA and the WAM fail on different scenes, a policy that knows when to trust which one could solve the scenes either of them solves.
+
+![Which policy solves which scene, and averaging two policies](./fig_headroom.png)
+
+At first sight that headroom looks large. Both solve 64 percent of the scenes, and another 25 percent are solved by only one of them, so together they cover 89.3 percent.
+
+But robot rollouts are noisy. The same policy on the same scene can succeed once and fail the next time. So I ran the WAM a second time on the same scenes with a new random draw for its sampler. The WAM and its own second try together cover 87.7 percent. The VLA adds only 1.6 points more than a second try of the WAM does. Most of the apparent disagreement between the two policies is chance, and they fail on largely the same scenes.
+
+A second test points the same way. Flow-matching policies can be combined while they generate an action, by averaging how each one would move the noisy action at every step. Averaging the VLA with the WAM reaches 82.5 percent. Averaging two checkpoints of the WAM reaches 80.4 percent. Combining the two kinds of policy gains 2.1 points over combining the WAM with itself. Real, but small.
+
+## Result 3: the unified policy fits the demonstrations better and still succeeds less
+
+Why is the unified policy worse than its WAM part? One clue: it imitates the demonstrations more closely. Its action error against the human demonstrations is lower than the WAM's, in both the training kitchens and the unseen ones, yet it succeeds less often. The VLA shows the same pattern in the training kitchens. A lower imitation error with lower success has been seen before in robot learning.
+
+![Action error against success](./fig_error.png)
+
+My hypothesis is that the policies that read the ViT find a shortcut. Something in those features lets them match the demonstrated actions more closely without learning the behaviour that actually completes the task. I have not proven this.
+
+One way to test it is to take the shortcut away. I trained the unified policy again, this time dropping one of its two image inputs at random during training, so it has to work with either input alone. Its imitation error rises to the WAM's level, as the shortcut idea predicts. In the unseen kitchens its success rises from 60.3 to 63.7 percent, level with the WAM. In the training kitchens it drops to 72.1 percent. Dropout helps it generalise, but it still does not beat the WAM.
+
+## What I take away
+
+On these tasks the policy that uses both the understanding side and the generation side was not worth it. The WAM alone was the best policy, and the VLA and the WAM fail on such similar scenes that even a perfect combination would gain only a point or two.
+
+This does not mean unified models are useless for robots. A policy that first imagines a future frame and then acts towards it can choose better actions. Predicting future frames is a training signal that a plain VLA does not get. And a unified base makes it easy to give a WAM the language understanding of a vision-language model. Those are all good reasons to build on a unified model. Feeding the camera through both sides of one, at least in my experiments, is not.
+
+The usual caveats apply. This is simulation, five tasks and one base model. With any implementation I cannot fully rule out bugs, and other tasks or more training might change the picture.
