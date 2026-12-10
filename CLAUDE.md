@@ -19,7 +19,8 @@ When working in `src/content/posts`, the user is usually writing a blog post. He
 Style:
 
 - Be as concise as possible. Cut filler sentences and transitions that only announce what comes next.
-- Leave out the `description` front matter unless it adds real information. It is shown as a subtitle under the title and in the blog list, and a line that just paraphrases the title is noise.
+- Avoid clutter. Posts have no subtitle under the title. The `description` front matter only feeds the blog list and the page metadata; leave it out unless it adds real information.
+- Plot and diagram images should have a plain white background and no subtitles or footnotes baked in. The site blends images into the page (white drops out in light mode; dark mode inverts them), so avoid photos and large dark areas in figures.
 
 These components are available in every MDX file without importing them:
 
