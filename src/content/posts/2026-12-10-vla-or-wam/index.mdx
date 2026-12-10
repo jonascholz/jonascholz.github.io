@@ -12,6 +12,8 @@ tags:
 
 There are two popular ways to build a robot policy. A vision-language-action model (VLA) starts from a model trained on images and text, such as π0.5 or Xiaomi-Robotics-1, and learns to output actions. A world-action model (WAM) starts from a video generation model, such as Cosmos Policy or Awomo, and learns to predict actions together with future camera frames. If you build a robot policy today, which one should you pick?
 
+![A VLA builds on a vision-language model that reads an image and an instruction and writes text. A WAM builds on a video model that reads video and an instruction and predicts future frames. In both, a policy layer on top outputs robot actions.](./fig_intro.png)
+
 ## What the leaderboards say
 
 ![Recent top scores on two robot benchmarks](./fig_leaderboards.png)

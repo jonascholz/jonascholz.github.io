@@ -405,6 +405,26 @@ mjx-container a {
   color: inherit;
 }
 
+/* Plots and diagrams are images on white. Blend them into the page: in light
+ * mode the white drops out (multiply); in dark mode they are inverted, with the
+ * hues turned back, so the white becomes the dark page background (screen). */
+.prose img,
+.plot-image {
+  mix-blend-mode: multiply;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.prose img, .plot-image) {
+    filter: invert(1) hue-rotate(180deg);
+    mix-blend-mode: screen;
+  }
+}
+
+:root[data-theme='dark'] :is(.prose img, .plot-image) {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
 /* Figures */
 .prose figure {
   margin: 2.5em 0;
