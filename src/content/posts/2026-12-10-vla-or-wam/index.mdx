@@ -1,0 +1,52 @@
+---
+title: "VLA or WAM?"
+description: "WAMs top the robot leaderboards and seem to learn faster per training step. They are also much slower to run. Is it worth it?"
+date: 2026-12-10
+permalink: /posts/2026/12/vla-or-wam/
+unlisted: true
+tags:
+  - Robotics
+  - VLA
+  - WAM
+---
+
+There are two popular ways to build a robot policy. A vision-language-action model (VLA) starts from a model trained on images and text, such as π0.5 or Xiaomi-Robotics-1, and learns to output actions. A world-action model (WAM) starts from a video generation model, such as Cosmos Policy or Awomo, and learns to predict actions together with future camera frames. If you build a robot policy today, which one should you pick?
+
+## What the leaderboards say
+
+![Recent top scores on two robot benchmarks](./fig_leaderboards.png)
+
+On RoboCasa365 the two designs are level at the top. The best WAM scores 64.4 percent and the best VLA 61.6, which is within the noise of 30 trials per task. On RoboTwin 2.0, where policies are trained on clean scenes and tested in randomised ones, WAMs hold the top seven camera-only places and lead the best VLA by 15 points.
+
+A leaderboard ranks recipes, not designs. Each entry was pretrained on different data with its own training tricks, and many scores are reported by the model's own team. So the boards alone cannot tell you which design is better.
+
+## What it costs to run
+
+A WAM does more work per decision than a VLA. It denoises future video frames along with the actions. On a robot that matters, because the policy runs on the robot's own computer.
+
+I measured two recent models of similar size with their authors' code on a Jetson AGX Orin: Xiaomi-Robotics-1 (VLA, 5B) and Awomo-0.5V (WAM, built on the 5B Wan2.2 video model). Each produces 16 actions, 0.8 seconds of motion, per call.
+
+![Time per action chunk on a Jetson](./fig_jetson_latency.png)
+
+The dashed line is 0.8 seconds: a policy slower than that cannot plan its next chunk before the current one runs out. [PLACEHOLDER] The VLA needs X s per chunk and the WAM Y s, Z times as long. Only the VLA keeps up with the motion it plans. The WAM also needs N GB of memory against M GB for the VLA.
+
+This is not a law of nature. Some recent WAMs skip generating video at test time and run as fast as π0.5 or faster (Fast-WAM, EdgeWAM).
+
+## Do WAMs learn faster?
+
+The main argument for WAMs is that a video model already knows how scenes move, so it should need less robot training. The papers mostly agree:
+
+- **Per training step:** in every comparison I found with the same data and only the backbone swapped, the WAM learns at least as fast. Often it is level (StarVLA, VLANeXt). Sometimes it is far ahead: in DreamZero a WAM reaches 62 percent task progress where VLAs started from vision-language weights stay near zero after the same steps.
+- **Per demo:** with few demos the WAM is ahead. In mimic-video it scores about 77 percent with 2 percent of the data, where the VLA scores about 32. That VLA was a weak baseline, though.
+
+But a WAM step costs more than a VLA step, and almost no paper reports both. The closest is Cosmos Policy: given the same 48 hours on 8 GPUs, π0.5 managed eight times more training steps than the WAM, and the WAM still scored higher overall (93.6 against 88.6). In unfamiliar scenes π0.5 was ahead.
+
+## So which one?
+
+[PLACEHOLDER, depends on the Jetson numbers] On current evidence:
+
+- Pick a WAM if you have few demos and enough compute to run it, or if your WAM skips video generation at test time.
+- Pick a VLA if the policy has to run on the robot's own small computer.
+- Otherwise the choice matters less than the data and the training recipe.
+
+What nobody has measured yet is the full bill: how much compute each design needs to reach a given success, pretraining included.
